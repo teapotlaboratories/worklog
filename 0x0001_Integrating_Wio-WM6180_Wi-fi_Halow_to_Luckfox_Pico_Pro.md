@@ -1,20 +1,11 @@
 
 
+
 # Integrating the Wio-WM6180 Wi-Fi HaLow Module with Luckfox Pico Pro
 
 This guide documents the process of integrating the **Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO** module based on the [Morse Micro MM6108](https://www.morsemicro.com/wp-content/uploads/2023/02/Morse-Micro_MM6108_Product-Brief_v03.pdf) chipset with a [Luckfox Pico Pro](https://www.luckfox.com/EN-Luckfox-Pico-Pro). The guide follow closely with the official Morse Micro App Note 24: Linux Porting Guide available [here](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf)
 
 ![Luckfox Pico Pro with Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO](https://raw.githubusercontent.com/teapotlaboratories/worklog/refs/heads/main/resources/pico-pro_with_wio-wm6180.jpg)
-
-## Hardware Used
-
-- Luckfox Pico Pro (RV1106G2 with 128MB RAM)
-	- 32GB SD Card
-- Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO
-	- IPEX to SMA
-	- 915MHz SMA Antenna
-- Dupont-style jumper ribbon cables. 5cm or as short as possible
-- USB-C Cable
 
 ## Objective
 
@@ -26,6 +17,34 @@ The **hardware connection** described here is a **simple prototype setup** inten
 
 - DTS is still incorrect. Some of the pin can't be controlled by the morse driver
 - Cannot join secured access point. Authentication issues that might be caused by wrong DTS
+
+## Hardware Used
+
+- Luckfox Pico Pro (RV1106G2 with 128MB RAM)
+	- 32GB SD Card
+- Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO
+	- IPEX to SMA
+	- 915MHz SMA Antenna
+- Dupont-style jumper ribbon cables. 5cm or as short as possible
+- USB-C Cable
+
+## Wiring
+
+Wire the **Luckfox Pico Pro** to the **Wio-WM6180** as shown the table below
+
+|    Luckfox Pico Pro Pin   |     Signal Name     |    Wio-WM6180 Pin   |   Signal Name   |
+|---------------------------|---------------------|---------------------|-----------------|
+| 39                        | VSYS                | 5V                  | 5V Power        |
+| 38                        | GND                 | GND                 | Ground          |
+| 36                        | 3V3                 | 3V3                 | 3.3V Power      |
+| 15                        | SPI0_MOSI_M0        | D10                 | MOSI            |
+| 16                        | SPI0_MISO_M0        | D9                  | MISO            |
+| 14                        | SPI0_CLK_M0         | D8                  | SCK             |
+| 27                        | GPIO2_A3            | D0                  | RESET           |
+| 26                        | GPIO2_A2            | D1                  | WAKE-UP         |
+| 25                        | GPIO2_A1            | D2                  | SPI_INT         |
+| 12                        | SPI0_CS0_M0         | D3                  | CS              |
+| 24                        | GPIO2_A0            | D4                  | BUSY            |
 
 ## Step-by-step
 
@@ -66,8 +85,7 @@ Verify that the local repository has been created. It should show something like
 
 > **Note:** For those in a hurry, you can skip step 2 to 3, and just clone my kernel repo [here](https://github.com/teapotlaboratories/lfpico-mm-linux) and checkout commit `bf1cf639801d06d195ad24884f1c5df71c8cee08`
 
-
-At this point, we can now follow the MorseMicro guide under **Applying Kernel Modifications** section.
+> This process follow the steps in [Morse Micro's Linux Porting App Note 24](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf) under the `Applying Kernel Modifications*` section.
 
 Add MorseMicro linux kernel source as a remote to our local repository
 
@@ -282,4 +300,214 @@ We can finally create an image with the SDK. Go to the root of the SDK and run `
     boot.img      env.img      oem.img     sd_update.txt    uboot.img   userdata.img
     download.bin  idblock.img  rootfs.img  tftp_update.txt  update.img
     
-At this point, you've been successfully build an Image with the kernel changes. You can flash it to the board by following the guide [here](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/Flash-image)
+At this point, you've successfully build an Image with the kernel changes. You can try the build by flashing to the board by following the guide [here](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/Flash-image)
+
+### 5. Compiling Morse Micro Driver
+
+> This process follow the steps in [Morse Micro's Linux Porting App Note 24](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf) under the `Compiling the Driver` section.
+
+#### Fetch the driver and prepare the driver
+
+Pull the Morse Micro driver from their github and checkout tag `1.15.3`
+
+    git clone https://github.com/MorseMicro/morse_driver.git
+    cd morse_driver
+    git checkout 1.15.3
+    git submodule update --init --recursive
+
+For some reason, when compiling the driver for a Android Linux kernel the `make` build can't find `mmrc/mmrc_osal.h`. To fix this, simply copy that file to `mmrc-submodule/src/core/`
+
+    cp mmrc/mmrc_osal.h mmrc-submodule/src/core/
+
+#### Compile the driver
+
+Before we start, you might need to re-compile the kernel since sometimes building the SDK will clean the kernel build. Go to `luckfox-pico/sysdrv/source/kernel` and run the following
+
+    make ARCH=arm CROSS_COMPILE=arm-rockchip830-linux-uclibcgnueabihf- clean
+    make ARCH=arm CROSS_COMPILE=arm-rockchip830-linux-uclibcgnueabihf- luckfox_rv1106_linux_defconfig
+    make ARCH=arm CROSS_COMPILE=arm-rockchip830-linux-uclibcgnueabihf- zImage modules dtbs
+
+> **Note**: Don't forget to add arm-rockchip830-linux-uclibcgnueabihf toolchain to $PATH
+
+At this point, you should be able to compile the driver. Don't forget to set SPI as the communication protocol when compiling
+
+    make clean
+    make ARCH=arm CROSS_COMPILE=arm-rockchip830-linux-uclibcgnueabihf- KERNEL_SRC=<PATH_TO_SDK>/luckfox-pico/sysdrv/source/kernel CONFIG_WLAN_VENDOR_MORSE=m CONFIG_MORSE_USER_ACCESS=y CONFIG_MORSE_VENDOR_COMMAND=y CONFIG_MORSE_SPI=y
+
+Once done, you should have the following files:
+ - dot11ah/dot11ah.ko
+ - morse.ko
+
+Save this file somewhere safe, we will need that later.
+
+### 6. Get Firmware Binaries
+
+> This process follow the steps in [Morse Micro's Linux Porting App Note 24](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf) under the `Firmware Binaries` section.
+
+There's 2 binary files you need to operate the module:
+- Chip Firmware
+- BCF file for the module
+
+Clone the repo from Morse Micro and copy the binary somewhere safe
+
+    git clone git@github.com:MorseMicro/morse-firmware.git
+    cd morse-firmware
+    git checkout 1.15
+
+    # Get the chip firmware
+    cp firmware/mm6108.bin </PATH/TO/TEMPORARY/STORAGE>
+
+    # Get the BCF file for Seeed Studio Wio-WM6180
+    cp bcf/quectel/bcf_fgh100mhaamd.bin </PATH/TO/TEMPORARY/STORAGE/>
+
+Store the file some where for later use.
+
+### 7. Compiling the User-space Application
+
+> This process follow the steps in [Morse Micro's Linux Porting App Note 24](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf) under the `User Space Software` section.
+
+To actually connect to a access points, create hotspot or create/join mesh you'll need the following 3 application.
+
+ - **wpa_supplicant**: user space wireless client, including 802.11s mesh points
+ - **hostapd**: user space daemon for access points 
+ - **morse_cli**: Morse Micro’s user space control utility. It is required that this is installed on the target system for the correct function of hostapd and wpa_supplicant provided by Morse Micro.
+
+#### Compiling dependecies for wpa_supplicant, hostapd, and morse_cli
+
+wpa_supplicant and hostapd depedens on some library, those are:
+ - **openssl** (tested with 3.5.0)
+ - **libnl-3** (tested with 3.11.0), including libnl-route-3 and libnl-genl-3
+ - **libusb** (tested with 1.0.28)
+
+Create a directory somewhere to compile the **openssl**
+
+    mkdir libopenssl
+    cd libopenssl
+
+Download and compile the openssl
+
+    wget -qO- https://www.openssl.org/source/openssl-3.5.0.tar.gz | tar xz && \
+    cd openssl-3.5.0 && \
+    export TOOLCHAIN=arm-rockchip830-linux-uclibcgnueabihf && \
+    export CC=$TOOLCHAIN-gcc AR=$TOOLCHAIN-ar RANLIB=$TOOLCHAIN-ranlib LD=$TOOLCHAIN-ld \
+          NM=$TOOLCHAIN-nm STRIP=$TOOLCHAIN-strip AS=$TOOLCHAIN-as && \
+    ./Configure linux-armv4 no-shared no-asm --prefix="$PWD/openssl-arm" && \
+    make -j$(nproc) && make install
+
+Once done, you should have the compiled openssl library under `libopenssl/openssl-3.5.0/openssl-arm`
+
+Next is the `libnl`. Create a directory somewhere to compile the **libnl**
+
+    mkdir libnl
+    cd libnl
+
+Download and compile the libnl
+
+    wget -q https://github.com/thom311/libnl/releases/download/libnl3_11_0/libnl-3.11.0.tar.gz && \
+    tar xzf libnl-3.11.0.tar.gz && cd libnl-3.11.0 && \
+    CC=arm-rockchip830-linux-uclibcgnueabihf-gcc \
+    CXX=arm-rockchip830-linux-uclibcgnueabihf-g++ \
+    AR=arm-rockchip830-linux-uclibcgnueabihf-ar \
+    AS=arm-rockchip830-linux-uclibcgnueabihf-as \
+    LD=arm-rockchip830-linux-uclibcgnueabihf-ld \
+    RANLIB=arm-rockchip830-linux-uclibcgnueabihf-ranlib \
+    ./configure --host=arm-rockchip830-linux-uclibcgnueabihf --prefix="$PWD/libnl-arm" --disable-shared --enable-static && \
+    make -j$(nproc) && make install
+
+Once done, you should have the compiled openssl library under `libnl/libnl-3.11.0/libnl-arm`
+
+Next is the `libusb`. Create a directory somewhere to compile the **libusb**
+
+    mkdir libusb
+    cd libusb
+
+Download and compile the libnl.
+
+    wget -qO- https://github.com/libusb/libusb/releases/download/v1.0.28/libusb-1.0.28.tar.bz2 | tar xj && \
+    cd libusb-1.0.28 && \
+    CC=arm-rockchip830-linux-uclibcgnueabihf-gcc \
+    AR=arm-rockchip830-linux-uclibcgnueabihf-ar \
+    RANLIB=arm-rockchip830-linux-uclibcgnueabihf-ranlib \
+    LD=arm-rockchip830-linux-uclibcgnueabihf-ld \
+    ./configure --host=arm-rockchip830-linux-uclibcgnueabihf \
+	    --prefix="$PWD/libusb-arm" \
+	    --disable-shared --enable-static --disable-udev && \
+    make -j$(nproc) && make install
+
+Once done, you should have the compiled libusb library under `libusb/libusb-1.0.28/libusb-arm`
+
+#### Compiling wpa_supplicant and hostapd
+
+Clone the repository and checkout the appropriate branch using git: 
+
+    git clone https://github.com/MorseMicro/hostap.git 
+    cd hostap 
+    git checkout 1.15.3
+
+Copy the default configuration for both application
+
+    cp wpa_supplicant/defconfig wpa_supplicant/.config 
+    cp hostapd/defconfig hostapd/.config
+
+Compile the `wpa_supplicant` . Change the `LIBNL` and `LIBOPENSSL` to the path of the compiled library from the previous step:
+
+    LIBNL=/<ABSOLUTE_PATH_TO>/libnl/libnl-3.11.0/libnl-arm \
+    LIBOPENSSL=/<ABSOLUTE_PATH_TO>/libopenssl/openssl-3.5.0/openssl-arm \
+    CFLAGS="-Wno-error=sign-compare -Wno-error=deprecated-declarations -I ${LIBNL}/include/libnl3 -I ${LIBOPENSSL}/include" \
+    LDFLAGS="-L ${LIBNL}/lib/ -L ${LIBOPENSSL}/lib/" \
+    CC=arm-rockchip830-linux-uclibcgnueabihf-gcc \
+    CXX=arm-rockchip830-linux-uclibcgnueabihf-g++ \
+    AR=arm-rockchip830-linux-uclibcgnueabihf-ar \
+    AS=arm-rockchip830-linux-uclibcgnueabihf-as \
+    LD=arm-rockchip830-linux-uclibcgnueabihf-ld \
+    RANLIB=arm-rockchip830-linux-uclibcgnueabihf-ranlib \
+    make MORSE_VERSION=rel_1_15_3_2025_Apr_16 -C wpa_supplicant/
+
+Once done, you should see the following binary under `hostap/wpa_supplicant`:
+ - wpa_cli_s1g
+ - wpa_passphrase_s1g
+ - wpa_supplicant_s1g
+
+Compile the `hostapd` . Change the `LIBNL` and `LIBOPENSSL` to the path of the compiled library from the previous step:
+
+    LIBNL=/<ABSOLUTE_PATH_TO>/libnl/libnl-3.11.0/libnl-arm \
+    LIBOPENSSL=/<ABSOLUTE_PATH_TO>/libopenssl/openssl-3.5.0/openssl-arm \
+    CFLAGS="-Wno-error=sign-compare -Wno-error=deprecated-declarations -I ${LIBNL}/include/libnl3 -I ${LIBOPENSSL}/include" \
+    LDFLAGS="-L ${LIBNL}/lib/ -L ${LIBOPENSSL}/lib/" \
+    CC=arm-rockchip830-linux-uclibcgnueabihf-gcc \
+    CXX=arm-rockchip830-linux-uclibcgnueabihf-g++ \
+    AR=arm-rockchip830-linux-uclibcgnueabihf-ar \
+    AS=arm-rockchip830-linux-uclibcgnueabihf-as \
+    LD=arm-rockchip830-linux-uclibcgnueabihf-ld \
+    RANLIB=arm-rockchip830-linux-uclibcgnueabihf-ranlib \
+    make MORSE_VERSION=rel_1_15_3_2025_Apr_16 -C hostapd/
+
+Once done, you should see the following binary under `hostap/hostapd`:
+ - hostapd_cli_s1g
+ - hostapd_s1g
+
+#### Compiling morse_cli
+
+Clone the repository and checkout the appropriate branch using git: 
+
+    git clone https://github.com/MorseMicro/morse_cli.git
+    cd morse_cli
+    git checkout 1.15.3
+
+Compile the `morse_cli` . Change the `LIBNL` and `LIBUSB` to the path of the compiled library from the previous step:
+
+    LIBUSB=/<ABSOLUTE_PATH_TO>/libusb/libusb-1.0.28/libusb-arm \
+    LIBNL=/<ABSOLUTE_PATH_TO>/libnl/libnl-3.11.0/libnl-arm \
+    PKG_CONFIG_PATH="${LIBUSB}/lib/pkgconfig:$PKG_CONFIG_PATH" \
+    CFLAGS="-I ${LIBNL}/include/libnl3 -I ${LIBUSB}/include/libusb-1.0" \
+    LDFLAGS="-L ${LIBNL}/lib/ -L ${LIBUSB}/lib/" \
+    CC=arm-rockchip830-linux-uclibcgnueabihf-gcc \
+    CXX=arm-rockchip830-linux-uclibcgnueabihf-g++ \
+    AR=arm-rockchip830-linux-uclibcgnueabihf-ar \
+    AS=arm-rockchip830-linux-uclibcgnueabihf-as \
+    LD=arm-rockchip830-linux-uclibcgnueabihf-ld \
+    RANLIB=arm-rockchip830-linux-uclibcgnueabihf-ranlib \
+    make CONFIG_MORSE_TRANS_NL80211=1
+
+Once done, you should see the following binary under `morse_cli`:
+ - morse_cli
