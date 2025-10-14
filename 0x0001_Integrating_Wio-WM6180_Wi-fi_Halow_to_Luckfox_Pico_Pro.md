@@ -511,3 +511,44 @@ Compile the `morse_cli` . Change the `LIBNL` and `LIBUSB` to the path of the com
 
 Once done, you should see the following binary under `morse_cli`:
  - morse_cli
+
+### 8. Preparing rootfs for Pico Pro
+
+At this point, all the kernel changes and binary are ready and compiled. Next is to deploy the compiled binaries to the image when the SDK build it. 
+
+First step is to create the overlay directory where the SDK source these binaries and copies it to the final rootfs. In our case, the rootfs overlay is called `overlay-luckfox-unyil`
+
+    cd luckfox-pico/project/cfg/BoardConfig_IPC/overlay
+    mkdir overlay-luckfox-unyil
+    
+Next is to get the linux kernel modules to the overlay directory
+
+    cd luckfox-pico/sysdrv/source/kernel
+    make ARCH=arm CROSS_COMPILE=arm-rockchip830-linux-uclibcgnueabihf- modules_install INSTALL_MOD_PATH="</ABSOLUTE_PATH_TO/ROOTFS/OVERLAY>"
+
+Once done, you should see several linux kernel under `luckfox-pico/project/cfg/BoardConfig_IPC/overlay/overlay-luckfox-unyil/lib/modules/5.10.160/kernel`
+
+Next is to copy the compile binaries from previous steps. The following are the files we need and where to copy it:
+
+From **Step 5: Compiling Morse Micro Drive**
+ 1. dot11ah/dot11ah.ko 
+ 2. morse.ko
+
+Create the directory and copy it to `overlay-luckfox-unyil/lib/modules/5.10.160/kernel/morse`
+
+From **Step 6: Get Firmware Binaries**
+ 1. mm6108.bin
+ 2. bcf_fgh100mhaamd.bin
+
+Create the directory and copy it to `overlay-luckfox-unyil/lib/firmware`
+> **Note**: Because this is an Android Kernel the firmware path changes from **/lib/firmware/morse** to **/lib/firmware**
+
+From **Step 7: Compiling the User-space Application**
+ 1. wpa_cli_s1g
+ 2. wpa_passphrase_s1g
+ 3. wpa_supplicant_s1g
+ 4. hostapd_cli_s1g
+ 5. hostapd_s1g
+ 6. morse_cli
+
+Create the directory and copy it to `overlay-luckfox-unyil/usr/bin`
