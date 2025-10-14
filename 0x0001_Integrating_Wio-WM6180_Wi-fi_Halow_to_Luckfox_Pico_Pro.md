@@ -3,9 +3,9 @@
 
 # Integrating the Wio-WM6180 Wi-Fi HaLow Module with Luckfox Pico Pro
 
-This guide documents the process of integrating the **Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO** module based on the [Morse Micro MM6108](https://www.morsemicro.com/wp-content/uploads/2023/02/Morse-Micro_MM6108_Product-Brief_v03.pdf) chipset with a [Luckfox Pico Pro](https://www.luckfox.com/EN-Luckfox-Pico-Pro). The guide follow closely with the official Morse Micro App Note 24: Linux Porting Guide available [here](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf)
-
 ![Luckfox Pico Pro with Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO](https://raw.githubusercontent.com/teapotlaboratories/worklog/refs/heads/main/resources/pico-pro_with_wio-wm6180.jpg)
+
+This guide documents the process of integrating the **Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO** module based on the [Morse Micro MM6108](https://www.morsemicro.com/wp-content/uploads/2023/02/Morse-Micro_MM6108_Product-Brief_v03.pdf) chipset with a [Luckfox Pico Pro](https://www.luckfox.com/EN-Luckfox-Pico-Pro). The guide follow closely with the official Morse Micro App Note 24: Linux Porting Guide available [here](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf)
 
 ## Objective
 
