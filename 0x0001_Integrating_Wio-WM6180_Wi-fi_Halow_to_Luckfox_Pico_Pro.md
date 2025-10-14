@@ -551,4 +551,287 @@ From **Step 7: Compiling the User-space Application**
  5. hostapd_s1g
  6. morse_cli
 
-Create the directory and copy it to `overlay-luckfox-unyil/usr/bin`
+Create the directory and copy it to `ove	rlay-luckfox-unyil/usr/bin`
+
+Once done, you should have something like the following
+
+    luckfox-pico/project/cfg/BoardConfig_IPC/overlay/overlay-luckfox-unyil
+    ├── lib
+    │   ├── firmware
+    │   │   ├── bcf_fgh100mhaamd.bin
+    │   │   └── mm6108.bin
+    │   └── modules
+    │       └── 5.10.160
+    │           ├── kernel
+    │           │   ├── crypto
+    │           │   │   ├── aes_generic.ko
+    │           │   │   ├── cmac.ko
+    │           │   │   └── sha256_generic.ko
+    │           │   ├── drivers
+    │           │   │   ├── media
+    │           │   │   ├── phy
+    │           │   │   ├── rknpu
+    │           │   │   ├── staging
+    │           │   │   └── video
+    │           │   ├── lib
+    │           │   │   └── crypto
+    │           │   ├── morse
+    │           │   │   ├── dot11ah.ko
+    │           │   │   └── morse.ko
+    │           │   └── net
+    │           │       ├── ipv6
+    │           │       ├── mac80211
+    │           │       └── wireless
+    │           ├── ...
+    └── usr
+        └── bin
+            ├── hostapd_cli_s1g
+            ├── hostapd_s1g
+            ├── morse_cli
+            ├── wpa_cli_s1g
+            ├── wpa_passphrase_s1g
+            └── wpa_supplicant_s1g
+
+Finally, we need to tell the SDK to use the overlay.  Since we're using SD Card, modify the following file `luckfox-pico/project/cfg/BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1106_Luckfox_Pico_Pro_Max-IPC.mk`
+
+Go to the last line and find the line as follow
+
+    # declare overlay directory
+    export RK_POST_OVERLAY="overlay-luckfox-config overlay-luckfox-buildroot-init overlay-luckfox-buildroot-shadow"
+
+Add our `overlay-luckfox-unyil` overlay to that line and save the file
+
+    export RK_POST_OVERLAY="overlay-luckfox-unyil overlay-luckfox-config overlay-luckfox-buildroot-init overlay-luckfox-buildroot-shadow"
+
+### 9. Building and Flashing to the Device
+
+We now have all the necessary file in our SDK. Build an image and flash it to the device by following the official guide [here](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/Flash-image).
+
+Build the image
+
+    luckfox-pico$ ./build.sh
+    ...
+    ...
+    ...
+    Generating new image, please wait...
+    Writing head info...
+    Writing boot file...
+    Writing firmware...
+    Generating MD5 data...
+    MD5 data generated successfully!
+    New image generated successfully!
+    [mk-update_pack.sh:info] Making -RK1106 update.img OK.
+    [build.sh:info] Running build_updateimg succeeded.
+    [build.sh:info] Running build_firmware succeeded.
+    [build.sh:info] Running build_all succeeded.
+    'uboot.debug.tar.bz2' -> 'luckfox-pico/IMAGE/IPC_SD_CARD_BUILDROOT_RV1106_LUCKFOX_PICO_PRO_MAX_20251013.2122_RELEASE_TEST/DEBUG_FILES/uboot/uboot.debug.tar.bz2'
+    save to luckfox-pico/IMAGE/IPC_SD_CARD_BUILDROOT_RV1106_LUCKFOX_PICO_PRO_MAX_20251013.2122_RELEASE_TEST
+    [build.sh:info] Running build_save succeeded.
+    [build.sh:info] Running build_allsave succeeded.
+        
+Flash by following the guide [here](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/Flash-image).
+
+### 9. Test the Driver
+
+Login to the board with any method SSH over Ethernet, ADB, or Serial.
+Enable all the modules up-to `dot11ah`
+
+    insmod /lib/modules/5.10.160/kernel/lib/crypto/libarc4.ko \
+    && insmod /lib/modules/5.10.160/kernel/net/wireless/cfg80211.ko \
+    && insmod /lib/modules/5.10.160/kernel/net/mac80211/mac80211.ko \
+    && insmod /lib/modules/5.10.160/kernel/morse/dot11ah.ko
+
+Manually toggle Reset Pin and enable Morse driver. For testing, we set the SPI speed to 10MHz.
+
+    (echo 67 > /sys/class/gpio/export \
+    ; echo "out" > /sys/class/gpio/gpio67/direction; echo 0 > /sys/class/gpio/gpio67/value \
+    ; sleep 0.1 \
+    ; echo 1 > /sys/class/gpio/gpio67/value \
+    ; sleep 1 \
+    ; insmod /lib/modules/5.10.160/kernel/morse/morse.ko bcf=bcf_fgh100mhaamd.bin spi_clock_speed=10000000 country=US)
+
+Once done, do a `dmesg` and it should show something like the following
+
+    [   44.130719] Morse Micro Dot11ah driver registration. Version 0-rel_1_15_3_2025_Apr_16
+    [  101.726819] morse micro driver registration. Version 0-rel_1_15_3_2025_Apr_16
+    [  101.727415] morse_spi spi0.0: morse_of_probe: Reading gpio pins configuration from device tree
+    [  101.727613] uaccess char driver major number is 242
+    [  101.728980] morse_io: Device node '/dev/morse_io' created successfully
+    [  101.753689] morse_spi spi0.0: Loaded firmware from mm6108.bin, size 444304, crc32 0x1c6a0f92
+    [  101.754434] morse_spi spi0.0: Loaded BCF from bcf_fgh100mhaamd.bin, size 1251, crc32 0x941b2a82
+    [  102.722633] morse_spi spi0.0: Driver loaded with kernel module parameters
+    [  102.722664] morse_spi spi0.0:     slow_clock_mode                         : 0
+    [  102.722676] morse_spi spi0.0:     enable_1mhz_probes                      : Y
+    [  102.722684] morse_spi spi0.0:     enable_sched_scan                       : Y
+    [  102.722692] morse_spi spi0.0:     enable_hw_scan                          : Y
+    [  102.722701] morse_spi spi0.0:     enable_pv1                              : N
+    [  102.722711] morse_spi spi0.0:     enable_page_slicing                     : N
+    [  102.722719] morse_spi spi0.0:     log_modparams_on_boot                   : Y
+    [  102.722728] morse_spi spi0.0:     enable_mcast_rate_control               : N
+    [  102.722737] morse_spi spi0.0:     enable_mcast_whitelist                  : Y
+    [  102.722745] morse_spi spi0.0:     ocs_type                                : 1
+    [  102.722754] morse_spi spi0.0:     enable_wiphy                            : 0
+    [  102.722762] morse_spi spi0.0:     enable_auto_mpsw                        : Y
+    [  102.722770] morse_spi spi0.0:     duty_cycle_probe_retry_threshold        : 2500
+    [  102.722780] morse_spi spi0.0:     duty_cycle_mode                         : 0
+    [  102.722790] morse_spi spi0.0:     enable_auto_duty_cycle                  : Y
+    [  102.722799] morse_spi spi0.0:     dhcpc_lease_update_script               : /morse/scripts/dhcpc_update.sh
+    [  102.722809] morse_spi spi0.0:     enable_ibss_probe_filtering             : Y
+    [  102.722818] morse_spi spi0.0:     enable_dhcpc_offload                    : N
+    [  102.722827] morse_spi spi0.0:     enable_arp_offload                      : N
+    [  102.722835] morse_spi spi0.0:     enable_bcn_change_seq_monitor           : 0
+    [  102.722844] morse_spi spi0.0:     enable_cac                              : 0
+    [  102.722852] morse_spi spi0.0:     max_mc_frames                           : 10
+    [  102.722861] morse_spi spi0.0:     tx_max_power_mbm                        : 2200
+    [  102.722870] morse_spi spi0.0:     enable_twt                              : Y
+    [  102.722879] morse_spi spi0.0:     enable_mac80211_connection_monitor      : N
+    [  102.722887] morse_spi spi0.0:     enable_airtime_fairness                 : N
+    [  102.722895] morse_spi spi0.0:     enable_raw                              : Y
+    [  102.722905] morse_spi spi0.0:     max_aggregation_count                   : 0
+    [  102.722913] morse_spi spi0.0:     max_rate_tries                          : 1
+    [  102.722921] morse_spi spi0.0:     max_rates                               : 4
+    [  102.722931] morse_spi spi0.0:     enable_watchdog_reset                   : N
+    [  102.722939] morse_spi spi0.0:     watchdog_interval_secs                  : 30
+    [  102.722948] morse_spi spi0.0:     enable_watchdog                         : Y
+    [  102.722957] morse_spi spi0.0:     country                                 : US
+    [  102.722966] morse_spi spi0.0:     enable_cts_to_self                      : N
+    [  102.722974] morse_spi spi0.0:     enable_rts_8mhz                         : N
+    [  102.722983] morse_spi spi0.0:     enable_trav_pilot                       : Y
+    [  102.722991] morse_spi spi0.0:     enable_sgi_rc                           : Y
+    [  102.723000] morse_spi spi0.0:     enable_mbssid_ie                        : N
+    [  102.723008] morse_spi spi0.0:     virtual_sta_max                         : 0
+    [  102.723016] morse_spi spi0.0:     thin_lmac                               : 0
+    [  102.723025] morse_spi spi0.0:     enable_dynamic_ps_offload               : Y
+    [  102.723034] morse_spi spi0.0:     enable_ps                               : 2
+    [  102.723042] morse_spi spi0.0:     enable_subbands                         : 2
+    [  102.723050] morse_spi spi0.0:     enable_survey                           : Y
+    [  102.723058] morse_spi spi0.0:     mcs10_mode                              : 0
+    [  102.723069] morse_spi spi0.0:     mcs_mask                                : 1023
+    [  102.723077] morse_spi spi0.0:     no_hwcrypt                              : 0
+    [  102.723085] morse_spi spi0.0:     enable_ext_xtal_init                    : N
+    [  102.723094] morse_spi spi0.0:     enable_otp_check                        : 1
+    [  102.723103] morse_spi spi0.0:     bcf                                     : bcf_fgh100mhaamd.bin
+    [  102.723112] morse_spi spi0.0:     serial                                  : default
+    [  102.723120] morse_spi spi0.0:     debug_mask                              : 8
+    [  102.723129] morse_spi spi0.0:     tx_status_lifetime_ms                   : 15000
+    [  102.723139] morse_spi spi0.0:     tx_queued_lifetime_ms                   : 1000
+    [  102.723147] morse_spi spi0.0:     max_txq_len                             : 32
+    [  102.723156] morse_spi spi0.0:     default_cmd_timeout_ms                  : 600
+    [  102.723165] morse_spi spi0.0:     hw_reload_after_stop                    : 5
+    [  102.723174] morse_spi spi0.0:     enable_short_bcn_as_dtim_override       : -1
+    [  102.723183] morse_spi spi0.0:     fw_bin_file                             :
+    [  102.723192] morse_spi spi0.0:     sdio_reset_time                         : 400
+    [  102.723201] morse_spi spi0.0:     macaddr_suffix                          : 00:00:00
+    [  102.723210] morse_spi spi0.0:     macaddr_octet                           : 255
+    [  102.723219] morse_spi spi0.0:     max_total_vendor_ie_bytes               : 514
+    [  102.723228] morse_spi spi0.0:     coredump_include                        : 1
+    [  102.723237] morse_spi spi0.0:     coredump_method                         : 1
+    [  102.723246] morse_spi spi0.0:     enable_coredump                         : Y
+    [  102.723255] morse_spi spi0.0:     spi_use_edge_irq                        : N
+    [  102.723264] morse_spi spi0.0:     spi_clock_speed                         : 10000000
+    [  102.723274] morse_spi spi0.0:     enable_mm_vendor_ie                     : Y
+    [  102.723283] morse_spi spi0.0:     fixed_guard                             : 0
+    [  102.723292] morse_spi spi0.0:     fixed_ss                                : 1
+    [  102.723302] morse_spi spi0.0:     fixed_bw                                : 2
+    [  102.723311] morse_spi spi0.0:     fixed_mcs                               : 4
+    [  102.723320] morse_spi spi0.0:     enable_fixed_rate                       : N
+
+Running `ip address` should show you a new `wlan0` interface
+
+    [root@luckfox ]# ip a
+    1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue qlen 1000
+        link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+        inet 127.0.0.1/8 scope host lo
+           valid_lft forever preferred_lft forever
+        inet6 ::1/128 scope host
+           valid_lft forever preferred_lft forever
+    2: eth0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq qlen 1000
+        link/ether 26:57:9e:5b:c7:86 brd ff:ff:ff:ff:ff:ff
+    3: usb0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast qlen 1000
+        link/ether 5a:74:6f:1e:c8:c4 brd ff:ff:ff:ff:ff:ff
+        inet 172.32.0.93/16 brd 172.32.255.255 scope global usb0
+           valid_lft forever preferred_lft forever
+        inet6 fe80::5874:6fff:fe1e:c8c4/64 scope link
+           valid_lft forever preferred_lft forever
+    4: wlan0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop qlen 1000
+        link/ether 68:24:99:44:6b:80 brd ff:ff:ff:ff:ff:ff
+
+Congrats! You now have successfully integrate the module to your Pico Pro.
+
+### 10. Connecting to a 802.11ah Access Point
+
+Here we assume that we have a simple open 802.11ah Access Point without any password with SSID `MorseMicro` and no DHCP server.
+
+First we need to set an IP address to our `wlan0` interface
+
+    ip addr add 192.168.1.10/24 dev wlan0
+    ip link set wlan0 up
+
+Create a file, for example, `connect_open.conf` and add the following line:
+
+    ctrl_interface=/var/run/wpa_supplicant_s1g
+    #update_config=1
+    network={
+	    ssid="MorseMicro"
+	    key_mgmt=NONE
+	    ieee80211w=0
+	    priority=1
+    }
+
+Run `wpa_supplicant_s1g` with nohup so it'll run in the background
+
+    nohup wpa_supplicant_s1g -D nl80211 -i wlan0 -c connect_open.conf &
+
+And assuming the access point IP is `192.168.1.1` you can ping it, as show below
+
+    [root@luckfox ~]# ping 192.168.1.1 -c 7
+    PING 192.168.1.1 (192.168.1.1): 56 data bytes
+    64 bytes from 192.168.1.1: seq=0 ttl=64 time=13.784 ms
+    64 bytes from 192.168.1.1: seq=1 ttl=64 time=13.667 ms
+    64 bytes from 192.168.1.1: seq=2 ttl=64 time=13.753 ms
+    64 bytes from 192.168.1.1: seq=3 ttl=64 time=20.206 ms
+    64 bytes from 192.168.1.1: seq=4 ttl=64 time=13.996 ms
+    64 bytes from 192.168.1.1: seq=5 ttl=64 time=13.685 ms
+    64 bytes from 192.168.1.1: seq=6 ttl=64 time=13.593 ms
+    
+    --- 192.168.1.1 ping statistics ---
+    7 packets transmitted, 7 packets received, 0% packet loss
+    round-trip min/avg/max = 13.593/14.669/20.206 ms
+
+and if the server has `iperf3` running, you can test `iperf3` as well
+
+    [root@luckfox ~]# iperf3 -c 192.168.1.1
+    Connecting to host 192.168.1.1, port 5201
+    [  5] local 192.168.1.10 port 50508 connected to 192.168.1.1 port 5201
+    [ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+    [  5]   0.00-1.00   sec  1.37 MBytes  11.5 Mbits/sec    0    105 KBytes
+    [  5]   1.00-2.00   sec  1.12 MBytes  9.38 Mbits/sec    0    164 KBytes
+    [  5]   2.00-3.00   sec  1.30 MBytes  10.9 Mbits/sec    0    222 KBytes
+    [  5]   3.00-4.00   sec  1.07 MBytes  8.97 Mbits/sec    0    281 KBytes
+    [  5]   4.00-5.00   sec  1.27 MBytes  10.7 Mbits/sec    0    342 KBytes
+    [  5]   5.00-6.00   sec  1.07 MBytes  8.99 Mbits/sec    0    386 KBytes
+    [  5]   6.00-7.00   sec  1.12 MBytes  9.36 Mbits/sec    0    428 KBytes
+    [  5]   7.00-8.00   sec  1.30 MBytes  10.9 Mbits/sec    0    454 KBytes
+    [  5]   8.00-9.00   sec  1.12 MBytes  9.38 Mbits/sec    0    454 KBytes
+    [  5]   9.00-10.00  sec  1.12 MBytes  9.38 Mbits/sec    0    454 KBytes
+    - - - - - - - - - - - - - - - - - - - - - - - - -
+    [ ID] Interval           Transfer     Bitrate         Retr
+    [  5]   0.00-10.00  sec  11.9 MBytes  9.95 Mbits/sec    0             sender
+    [  5]   0.00-10.23  sec  11.8 MBytes  9.68 Mbits/sec                  receiver
+
+
+Interestingly, ping from the access point to the Pico Pro has a very high latency and only works when Pico Pro is pinging (perhaps the interrupt pin is also incorrect?)
+
+    ping 192.168.1.10 -c 7
+    PING 192.168.1.10 (192.168.1.10) 56(84) bytes of data.
+    64 bytes from 192.168.1.10: icmp_seq=1 ttl=64 time=268 ms
+    64 bytes from 192.168.1.10: icmp_seq=2 ttl=64 time=267 ms
+    64 bytes from 192.168.1.10: icmp_seq=3 ttl=64 time=266 ms
+    64 bytes from 192.168.1.10: icmp_seq=4 ttl=64 time=267 ms
+    64 bytes from 192.168.1.10: icmp_seq=5 ttl=64 time=267 ms
+    64 bytes from 192.168.1.10: icmp_seq=6 ttl=64 time=267 ms
+    64 bytes from 192.168.1.10: icmp_seq=7 ttl=64 time=268 ms
+    
+    --- 192.168.1.10 ping statistics ---
+    7 packets transmitted, 7 received, 0% packet loss, time 6002ms
+    rtt min/avg/max/mdev = 266.182/267.290/268.091/0.551 ms
