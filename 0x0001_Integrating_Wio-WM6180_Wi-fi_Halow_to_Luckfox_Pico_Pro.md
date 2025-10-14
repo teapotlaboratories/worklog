@@ -7,6 +7,23 @@
 
 This guide documents the process of integrating the **Seeed Studio Wio-WM6180 Wi-Fi HaLow for XIAO** module based on the [Morse Micro MM6108](https://www.morsemicro.com/wp-content/uploads/2023/02/Morse-Micro_MM6108_Product-Brief_v03.pdf) chipset with a [Luckfox Pico Pro](https://www.luckfox.com/EN-Luckfox-Pico-Pro). The guide follow closely with the official Morse Micro App Note 24: Linux Porting Guide available [here](https://www.morsemicro.com/resources/appnotes/MM_APPNOTE-24_Linux_Porting_Guide.pdf)
 
+## 📘 Table of Contents
+1. [Objective](#objective)
+2. [Known Issues](#known-issues)
+3. [Hardware Used](#hardware-used)
+4. [Wiring](#wiring)
+5. [Step-by-Step Integration](#step-by-step)
+   - [1. Prepare Luckfox SDK & Kernel Source](#1-get-luckfox-sdk-and-prepare-the-kernel-source)
+   - [2. Apply Kernel Patch from Morse Micro](#2-apply-kernel-patch-from-morsemicro)
+   - [3. Modify Kernel Configuration](#3-additional-kernel-modification)
+   - [4. Verify Kernel Changes](#4-verify-kernel-changes)
+   - [5. Compile the Morse Micro Driver](#5-compiling-morse-micro-driver)
+   - [6. Get Firmware Binaries](#6-get-firmware-binaries)
+   - [7. Build User-Space Applications](#7-compiling-the-user-space-application)
+   - [8. Prepare RootFS Overlay (Final Integration)](#8-preparing-rootfs-for-pico-pro)
+6. [Summary](#summary)
+7. [Final Result](#final-result)
+
 ## Objective
 
 This document focuses primarily on the **software integration** required to interface the Wio-WM6180 module with the Luckfox Pico Pro. After following this log, the Pico Pro should be able to connect to a 802.11ah access point
