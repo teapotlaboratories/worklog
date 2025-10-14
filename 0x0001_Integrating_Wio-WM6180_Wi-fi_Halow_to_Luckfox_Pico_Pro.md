@@ -21,8 +21,9 @@ This guide documents the process of integrating the **Seeed Studio Wio-WM6180 Wi
    - [6. Get Firmware Binaries](#6-get-firmware-binaries)
    - [7. Build User-Space Applications](#7-compiling-the-user-space-application)
    - [8. Prepare RootFS Overlay (Final Integration)](#8-preparing-rootfs-for-pico-pro)
-6. [Summary](#summary)
-7. [Final Result](#final-result)
+   - [9. Building and Flashing to the Device](#9-building-and-flashing-to-the-device)
+   - [10. Test the Driver](#10-test-the-driver)
+   - [11. Connecting to a 802.11ah Access Point](#11-connecting-to-a-80211ah-access-point)
 
 ## Objective
 
@@ -648,7 +649,7 @@ Build the image
         
 Flash by following the guide [here](https://wiki.luckfox.com/Luckfox-Pico-Pro-Max/Flash-image).
 
-### 9. Test the Driver
+### 10. Test the Driver
 
 Login to the board with any method SSH over Ethernet, ADB, or Serial.
 Enable all the modules up-to `dot11ah`
@@ -775,7 +776,7 @@ Running `ip address` should show you a new `wlan0` interface
 
 Congrats! You now have successfully integrate the module to your Pico Pro.
 
-### 10. Connecting to a 802.11ah Access Point
+### 11. Connecting to a 802.11ah Access Point
 
 Here we assume that we have a simple open 802.11ah Access Point without any password with SSID `MorseMicro` and no DHCP server.
 
